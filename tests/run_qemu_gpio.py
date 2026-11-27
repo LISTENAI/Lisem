@@ -8,7 +8,69 @@ from qemu_test import Machine, ROOT
 OUTPUT = ROOT / 'artifacts/qemu' / ('gpio-tests-' + time.strftime('%Y%m%d-%H%M%S'))
 
 
+def pulls(board):
+    venusa = board.startswith('venusa')
+    base = 0x43600000 if venusa else 0x46700000
+    mux = (0x44100000 if venusa else 0x47500000) + 2 * 4
+    bit = 1 << 2
+    m = Machine(OUTPUT / ('pulls-' + board), board=board)
+    try:
+        def value():
+            return bool(m.read(base + 0x20) & bit)
+
+        floating = value()
+        m.write(base + 0x54, 7 << 8)
+        m.write(base + 0x50, bit)
+        m.write(base + 0x44, bit)
+        m.write(base + 0x40, bit)
+        assert not value()
+        m.write(base + 0x64, bit)
+        m.write(base + 0x44, 0)
+        assert value() and m.read(base + 0x64) & bit
+        m.write(base + 0x64, bit)
+        m.write(base + 0x44, 0)
+        assert not m.read(base + 0x64) & bit  # No synthetic repeated edge.
+        m.input(2, 0)
+        assert not value()  # Strong low overrides the pull-up.
+        m.input(2, -1)
+        assert value()
+        m.write(base + 0x44, bit)
+        m.input(2, 1)
+        assert value()  # Strong high overrides the pull-down.
+        m.input(2, -1)
+        assert not value()
+        m.command('set_irq_in /machine/soc pad-pull 2 1')
+        assert value()  # External bias overrides the weak on-chip bias.
+        m.input(2, 0)
+        assert not value()
+        m.input(2, -1)
+        assert value()
+        m.command('set_irq_in /machine/soc pad-pull 2 -1')
+        assert not value()
+        # Non-GPIO selection withdraws the GPIO pull. Explicit pad pull
+        # overrides remain effective independently of the selected function.
+        m.write(mux, 5)
+        assert value() == floating
+        m.write(mux, 5 | 0x60000)
+        assert value()
+        m.write(mux, 5 | 0x50000)
+        assert not value()
+        m.write(mux, 0)
+        assert not value()
+        m.input(2, 1)
+        m.qmp_command('system_reset')
+        assert value()  # Reset cannot disconnect the external source.
+        assert m.read(base + 0x40) == m.read(base + 0x44) == 0
+        m.input(2, -1)
+        assert value() == floating
+    finally:
+        m.close()
+    print(board + ': GPIO pulls, active drive/release, pad mux, IRQ and reset: PASS')
+
+
 def main():
+    for board in ('arcs-mini', 'venusa-rd-evb'):
+        pulls(board)
     m = Machine(OUTPUT / 'functional')
     try:
         m.command('irq_intercept_out /machine/soc pad-out')
