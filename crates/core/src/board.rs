@@ -1294,7 +1294,9 @@ impl Board {
 fn adc_channel(chip: &str, pad: u8) -> Result<u8> {
     if chip == "venusa" {
         return match pad {
-            32..=35 => Ok(pad - 32),
+            // FIFO channels: VBAT, temperature, KeySense, VIN0..2.
+            // PB0 is KeySense; PB1..3 carry VIN0..2.
+            32..=35 => Ok(pad - 30),
             _ => bail!("Pad has no GPADC VIN route"),
         };
     }
@@ -1945,9 +1947,14 @@ mod tests {
     }
 
     #[test]
-    fn ls26_analog_pads_follow_vin_channels() {
-        for chip in ["ls2663", "ls2684"] {
-            for (pin, channel) in [(2, 4), (3, 5), (4, 6), (5, 7), (6, 8), (7, 9)] {
+    fn analog_pads_follow_chip_result_channels() {
+        for chip in ["ls2663", "ls2684", "venusa"] {
+            let routes: &[(u8, u8)] = if chip == "venusa" {
+                &[(0, 2), (1, 3), (2, 4), (3, 5)]
+            } else {
+                &[(2, 4), (3, 5), (4, 6), (5, 7), (6, 8), (7, 9)]
+            };
+            for &(pin, channel) in routes {
                 let raw = json!({"schema_version":1,"id":"analog","name":"Analog",
                     "chip":chip,"storage":{"flash_bytes":16777216},"devices":{},
                     "nets":{"VIN":{"endpoints":[format!("chip.PB{pin}")]}},"links":[],
@@ -1958,7 +1965,7 @@ mod tests {
                 assert_eq!(physical["adc_uv"][channel.to_string()], 1_680_000);
                 assert_eq!(physical["adc_uv"].as_object().unwrap().len(), 1);
             }
-            assert!(adc_channel(chip, 33).is_err());
+            if chip != "venusa" { assert!(adc_channel(chip, 33).is_err()); }
             assert!(adc_channel(chip, 40).is_err());
         }
         assert!(adc_channel("venusa", 39).is_err());
@@ -2008,7 +2015,7 @@ mod tests {
         board["nets"].as_object_mut().unwrap().retain(|_, net|
             !net["endpoints"].as_array().unwrap().contains(&json!("lcd.DC")));
         assert!(compile(&board).is_err());
-        for (pad, channel) in [(32, 0), (33, 1), (34, 2), (35, 3)] {
+        for (pad, channel) in [(32, 2), (33, 3), (34, 4), (35, 5)] {
             assert_eq!(adc_channel("venusa", pad).unwrap(), channel);
         }
         assert!(adc_channel("venusa", 36).is_err());

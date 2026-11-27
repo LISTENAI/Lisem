@@ -302,7 +302,7 @@ def venusa_camera(subsample=False, mode=0x33, step=2):
 
 def venusa_keypad():
     p = {'version': 1, 'chip': 'venusa', 'indicators': [], 'psram_bytes': 16 << 20,
-         'keypad': {'channel': 2, 'supply_uv': 3300000, 'pull_up_ohms': 10000},
+         'keypad': {'channel': 4, 'supply_uv': 3300000, 'pull_up_ohms': 10000},
          'buttons': [{'id': 'k%d' % i, 'pad': 34, 'pressed_level': 0,
                       'released_level': 1, 'resistance_ohms': r}
                      for i, r in enumerate([0, 10000, 10000])]}
@@ -312,15 +312,15 @@ def venusa_keypad():
             m.qmp_command('qom-set', {'path': '/machine',
                 'property': 'x-lisa-button-%d' % index, 'value': pressed})
         def sample():
-            m.write(0x45100008, 4)  # PB2 AON analog, VIN2 selector zero.
+            m.write(0x45100008, 4)  # PB2 AON analog, VIN1 selector zero.
             m.write(0x4310002c, 1)
             m.write(0x43500008, 0x24)  # VDDIO/3 reference and input divide-by-three.
             m.write(0x43500004, 1)
             m.write(0x43500078, 8)
-            m.write(0x4350000c, 4)
+            m.write(0x4350000c, 16)
             m.write(0x43500000, 0x010a0821)
             assert m.read(0x43500078) & 8
-            return m.read(0x4350009c)
+            return m.read(0x435000a4)
         mr2 = m.read(0x44600808) & 255
         assert mr2 & 7 == 5  # 128 Mbit density
         assert (mr2 >> 3) & 3 == 3  # Matching 128 Mbit device ID

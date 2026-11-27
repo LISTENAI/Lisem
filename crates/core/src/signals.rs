@@ -126,6 +126,8 @@ pub fn definitions(board: &Value) -> Result<Vec<Input>> {
                 ensure!(
                     (if let Some(device) = device {
                         board["assembly"]["extio"]["id"] == *device && *channel < 8
+                    } else if board["chip"] == "venusa" {
+                        (2..6).contains(channel)
                     } else { (4..10).contains(channel) }) &&
                     targets.insert((device.clone().unwrap_or_else(|| "chip-adc".into()), *channel)),
                     "Invalid or duplicate VIN channel"
