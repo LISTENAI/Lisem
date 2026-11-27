@@ -574,7 +574,7 @@ impl Board {
         if self.chip == "venusa" {
             compiled["runtime"] = json!({"available":true,"machine":"venusa-board",
                 "capabilities":{"snapshot":true,"wifi":false,"sd":false,"usb_adb":false,"usb_cdc":true,
-                    "download":false,"signals":true,"signal_trace":true,"events":false,"button_sequence":false,"audio":false}});
+                    "download":false,"signals":true,"signal_trace":true,"events":false,"button_sequence":false,"audio":true}});
         }
         let assembly = self.assemble(&mut compiled)?;
         if assembly.get("modem").is_some() {
