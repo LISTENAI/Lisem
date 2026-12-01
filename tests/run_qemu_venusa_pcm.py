@@ -129,6 +129,28 @@ def main():
         assert state()['status'] == 'failed' and 'rate' in state()['error']
         assert state()['consumed'] == 0
         print('VenusA PCM host lease and actual ADC rate mismatch: PASS')
+
+        # Digital echo taps valid FIFO transfers before Codec mute and gain.
+        # An empty TX FIFO does not insert additional words into RX1.
+        for mute, gain in ((0, 225), (0x40, 225), (0, 213)):
+            m.qmp_command('system_reset')
+            m.write(CLOCK, m.read(CLOCK) | 0xc600)
+            m.write(APC, 3)
+            m.write(APC + 0x0c, 9)
+            m.write(APC + 0x1c, 0x10000009)
+            words = [0xfc1803e8, 0xf83007d0, 0x80007fff, 0x00110000,
+                     0x7f00ff00, 0x0001ffff, 0x1234edcc, 0x5678a988]
+            for word in words:
+                m.write(APC + 0x34, word)
+            m.write(CODEC + 0x30, gain)
+            m.write(CODEC + 0x34, mute)
+            m.write(CODEC + 0x2c, 0x63)
+            m.command('clock_step 2000000')
+            m.write(CODEC + 0x2c, 3)
+            assert m.read(APC + 0x1c) == 0x10000081
+            assert [m.read(APC + 0x50) for _ in words] == words
+            assert m.read(APC + 0x1c) == 0x10000001
+        print('VenusA DAC digital echo: exact PCM, mute/gain independence, no underrun padding: PASS')
     finally:
         m.close()
 

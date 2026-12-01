@@ -17,6 +17,8 @@ def run(chip):
     gpio = 0x43700000 if venusa else 0x46800000
     try:
         m.write(0x43100034 if venusa else 0x45800008, 0x802 if venusa else 0x208000)
+        if venusa:
+            m.write(0x44100000 + 4 * 40, 1)  # PB8 observes INT_N as GPIO input.
         for pin in (scl, sda):
             if venusa:
                 m.write(0x45100000 + 4 * (pin - 32), 6)  # AON routes PB1/2 to the core mux.

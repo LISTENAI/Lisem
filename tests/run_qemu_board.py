@@ -246,9 +246,13 @@ def venusa_screen(optional_controls=False):
         path = m.directory / 'screen.ppm'
         m.qmp_command('screendump', {'filename': str(path), 'format': 'ppm'})
         assert path.read_bytes().split(b'\n', 3)[3][:3] == bytes([255, 0, 0])
+        m.write(0x44100000 + 40 * 4, 1)  # PB8 GPIO route.
         m.qmp_command('qom-set', {'path': '/machine', 'property': 'x-lisa-button-0', 'value': True})
         assert not m.read(0x43700020) & (1 << 8)
         m.qmp_command('system_reset')
+        # Reset restores PinMux, not the external button's physical state.
+        assert m.read(0x43700020) & (1 << 8)
+        m.write(0x44100000 + 40 * 4, 1)
         assert not m.read(0x43700020) & (1 << 8)
         m.qmp_command('qom-set', {'path': '/machine', 'property': 'x-lisa-button-0', 'value': False})
         assert m.read(0x43700020) & (1 << 8)

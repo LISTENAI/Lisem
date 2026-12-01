@@ -54,13 +54,14 @@ def pulls(board):
         m.write(mux, 5 | 0x60000)
         assert value()
         m.write(mux, 5 | 0x50000)
-        assert not value()
+        assert value() == venusa
         m.write(mux, 0)
         assert not value()
         m.input(2, 1)
         m.qmp_command('system_reset')
         assert value()  # Reset cannot disconnect the external source.
-        assert m.read(base + 0x40) == m.read(base + 0x44) == 0
+        assert m.read(base + 0x40) == (0xffffffff if venusa else 0)
+        assert m.read(base + 0x44) == 0
         m.input(2, -1)
         assert value() == floating
     finally:
@@ -68,9 +69,50 @@ def pulls(board):
     print(board + ': GPIO pulls, active drive/release, pad mux, IRQ and reset: PASS')
 
 
+def venusa_input_latch():
+    m = Machine(OUTPUT / 'venusa-input-latch', board='venusa-rd-evb')
+    base, mux, bit = 0x43600000, 0x44100008, 4
+    try:
+        def value():
+            return bool(m.read(base + 0x20) & bit)
+
+        assert m.read(base + 0x40) == 0xffffffff
+        m.write(base + 0x40, bit)
+        m.write(base + 0x44, bit)
+        assert not value()
+        m.write(base + 0x28, bit)
+        m.write(base + 0x30, bit)
+        assert m.read(base + 0x24) == bit and not value()
+        m.write(base + 0x28, 0)
+        m.write(mux, 0x1d80000)  # Force pad output high and input buffer on.
+        assert value()
+        m.write(base + 0x28, bit)
+        m.write(mux, 0x1580000)  # Low pad cannot overwrite output-mode DATAIN.
+        assert value()
+        m.write(base + 0x28, 0)
+        assert not value()
+        m.write(mux, 0x160000)  # Pull-up, forced input buffer off.
+        assert not value()
+        m.write(mux, 0x1e0000)
+        assert value()
+        m.write(mux, 0x1d0000)
+        assert not value()
+        m.write(mux, 0x1d0005)  # Non-GPIO selection disconnects DATAIN high.
+        assert value()
+        m.write(mux, 0x60000)
+        m.write(0x43100014, 1 << 11)
+        assert value() and m.read(base + 0x40) == 0xffffffff
+        m.write(mux, 0x50000)
+        assert not value()
+    finally:
+        m.close()
+    print('VenusA: DATAIN latch, input buffer, mux isolation and GPIO reset: PASS')
+
+
 def main():
     for board in ('arcs-mini', 'venusa-rd-evb'):
         pulls(board)
+    venusa_input_latch()
     m = Machine(OUTPUT / 'functional')
     try:
         m.command('irq_intercept_out /machine/soc pad-out')
