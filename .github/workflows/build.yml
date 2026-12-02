@@ -45,6 +45,14 @@ jobs:
       msystem: ${{ matrix.msystem || '' }}
       prefix: ${{ matrix.prefix || '' }}
       directory: ${{ matrix.directory || '' }}
+      macos_signing: ${{ (github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')) && 'notarize' || (((github.event_name == 'push' && github.ref == 'refs/heads/master') || github.event_name == 'workflow_dispatch') && 'sign') || 'adhoc' }}
+    secrets:
+      MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
   sdk-distribution:
     name: Internal SDK build input
     runs-on: ubuntu-24.04

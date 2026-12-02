@@ -407,8 +407,27 @@ GUI/CLI 从可执行文件位置发现运行资源；启动时校验包内资产
 python3 tests/run_macos_bundle.py --lpk /path/to/firmware.lpk --output /tmp/lisem-bundle-check
 ```
 
-macOS 应用使用 ad-hoc 签名，未公证。首次打开可能需要在系统“隐私与安全性”
-设置中允许。发布前在声明支持的最低系统版本上完成安装和升级验证。封装
+macOS 本地开发构建与 Pull Request CI 使用 ad-hoc 签名。正式工作流对
+`master` 与非标签 `workflow_dispatch` 在配置证书凭据时使用 Developer ID
+Application、Hardened Runtime 及安全时间戳签名（仅签名，不公证；凭据缺失时
+回退到 ad-hoc 签名，部分缺失则报错）；对 `v*` 标签强制执行签名、Apple
+公证、staple 装订与 `spctl` 校验，缺少任何必需凭据即失败。所有内嵌动态库与
+可执行文件均在生成 `runtime/manifest.json` 之前自底向上签名，`qemu-system-riscv32`
+声明 `com.apple.security.cs.allow-jit`，音视频采集与主应用分别声明所需的
+麦克风和摄像头权限。
+
+CI 使用以下仓库 Secrets：
+
+- `MACOS_CERT_P12_BASE64`：Base64 编码的 Developer ID Application `.p12` 证书。
+- `MACOS_CERT_PASSWORD`：导出 `.p12` 时的密码。
+- `MACOS_SIGN_IDENTITY`（可选）：证书标识或 SHA-1 指纹；省略时自动选取导入
+  钥匙串中唯一的 `Developer ID Application:` 证书。
+- `APPLE_API_KEY_P8_BASE64`（`v*` 标签公证必需）：App Store Connect API 私钥
+  `.p8`（Base64 编码或原始 PEM）。
+- `APPLE_API_KEY_ID`（`v*` 标签公证必需）：App Store Connect API Key ID。
+- `APPLE_API_ISSUER_ID`（`v*` 标签公证必需）：App Store Connect API Issuer ID。
+
+发布前在声明支持的最低系统版本上完成安装和升级验证。封装
 依赖闭包不能替代跨机器兼容性验证，构建机上的第三方库可能提高最终应用的
 最低系统版本。
 不随应用分发业务固件、用户实例或平台凭据。ARCS 固定 ROM 属于已授权
