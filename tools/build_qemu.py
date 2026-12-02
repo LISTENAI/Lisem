@@ -198,8 +198,9 @@ def main():
                      '-Dlisem_venusa_rom_dir=' + str(ROOT / 'assets/roms/venusa'),
                      '-Dlisem_luna_dir=' + str(ROOT / 'assets/luna' / luna_backend()['target']),
                      '--enable-lto' if args.lto else '--disable-lto']
+    linkers = {'CC_LD': 'lld', 'CXX_LD': 'lld'} if os.name == 'nt' else {}
     configure_stamp = {'arguments': configuration, 'host_cflags': cflags,
-                       'lto': args.lto}
+                       'lto': args.lto, 'linkers': linkers}
     config_stamp = BUILD / 'arcs-configure.json'
     previous = json.loads(config_stamp.read_text()) if config_stamp.exists() else {}
     if (previous.get('arguments', [None])[0] != configuration[0]
@@ -208,6 +209,8 @@ def main():
         BUILD.mkdir()
     if not config_stamp.exists() or json.loads(config_stamp.read_text()) != configure_stamp:
         configure_environment = os.environ.copy()
+        # Meson's linker capability probes need the same override as linking.
+        configure_environment.update(linkers)
         # Configure word-splits CFLAGS without interpreting shell quotes.
         # Pass path maps as a Meson array so backslashes and spaces survive;
         # its compiler probes and linker still use the host/platform flags.
