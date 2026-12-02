@@ -64,6 +64,12 @@ SET_NETWORK/PBKDF2 超时会明确失败，不能替代密码错误验收。HMAC
 所有权、过期标识与远端结束竞争。随包 SDK 测试另覆盖观察期限、事件分页、
 清理及原异常保留，通过迁出应用包的 `lisem python` 运行。
 
+`make qemu-bluetooth-classic` 验证 BR/EDR 描述符、ACL 确认、E0 标准向量、
+同步音频双缓冲、虚拟截止时间和复位；同时运行 SSP、保存配对后的鉴权、HFP
+信令、CVSD/mSBC、eSCO 重传、SDP、AVDTP/SBC 和 AVRCP 的原生单元测试。
+音频采集覆盖溢出、RTP 序号与 SSRC 连续性、时间戳偏差及正常媒体关闭。
+核心与 SDK 的身份、配对保存和清理检查分别位于 `classic` 模块及 `python/tests/test_classic.py`。
+
 运行 CPU 探针需要 RISC-V bare-metal GCC，`CROSS_COMPILE` 指定工具链前缀。
 应用固件只作为外部测试输入，不提交其源码、微程序或实例副本。
 

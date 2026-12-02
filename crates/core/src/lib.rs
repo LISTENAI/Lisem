@@ -7,6 +7,7 @@ mod camera;
 mod camera_capture;
 mod camera_input;
 pub mod catalog;
+pub mod classic;
 pub mod display;
 mod display_capture;
 pub mod identity;

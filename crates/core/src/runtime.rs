@@ -419,6 +419,7 @@ impl Audio {
 
 pub struct Session {
     ble: crate::ble::Central,
+    classic: crate::classic::Gateway,
     process: Process,
     qmp: Qmp,
     camera: Option<crate::camera_input::Input>,
@@ -675,6 +676,7 @@ impl Session {
             pending_rotary_cancel: None,
             pending_event_cancel: false,
             ble: crate::ble::Central::default(),
+            classic: crate::classic::Gateway::new(instance),
             qmp,
             camera,
             camera_capture: None,
@@ -788,6 +790,24 @@ impl Session {
         Ok(serde_json::from_str(
             value.as_str().context("Invalid BLE response")?
         )?)
+    }
+
+    fn classic_transport(qmp: &mut Qmp, uart: &mut [Uart], request: &Value) -> Result<Value> {
+        qmp.set("x-lisem-br-peer", json!(request.to_string()), uart)?;
+        let value = qmp.get("x-lisem-br-peer", uart)?;
+        Ok(serde_json::from_str(
+            value.as_str().context("Invalid BR response")?,
+        )?)
+    }
+
+    fn classic_poll(&mut self) -> Result<()> {
+        if self.finished {
+            self.classic.ended();
+        } else if self.classic.active() && self.qmp.pending_id().is_none() {
+            self.classic
+                .poll(|p| Self::classic_transport(&mut self.qmp, &mut self.uart, p))?;
+        }
+        Ok(())
     }
 
     fn ble_poll(&mut self) -> Result<()> {
@@ -1387,11 +1407,16 @@ impl Runtime {
             Self::tick_camera(&self.catalog, &self.id, &mut self.pending_camera, session)?;
             session.tick()?;
             session.ble_poll()?;
-            if session.finished && let Some((_, request, _)) = self.pending_signals.take() {
+            session.classic_poll()?;
+            if session.finished
+                && let Some((_, request, _)) = self.pending_signals.take()
+            {
                 session.state["signal_change"] = json!({"request":request,"status":"unknown",
                     "error":"Runtime ended before input change was confirmed"});
             }
-            if session.finished && let Some((_, request, _)) = self.pending_wifi_environment.take() {
+            if session.finished
+                && let Some((_, request, _)) = self.pending_wifi_environment.take()
+            {
                 session.state["wifi_environment_change"] = json!({"request":request,"status":"unknown",
                     "error":"Runtime ended before Wi-Fi environment change was confirmed"});
             }
@@ -1880,6 +1905,26 @@ impl Runtime {
                     self.catalog.update(Path::new(item["path"].as_str().unwrap()), &json!({"inputs":values}))?;
                     Ok(json!({"request":request,"status":"saved"}))
                 }
+            }
+            "classic" => {
+                ensure!(
+                    params["run"].is_string(),
+                    "Classic Bluetooth controls require a run identifier"
+                );
+                let session = self.session.as_mut().context("Instance is not running")?;
+                ensure!(
+                    session.backend.environment_prefix == "ARCS_QEMU_",
+                    "Classic Bluetooth is unavailable on this chip"
+                );
+                if session.finished {
+                    session.classic.ended();
+                }
+                let mut value = session.classic.call(params, |p| {
+                    Session::classic_transport(&mut session.qmp, &mut session.uart, p)
+                })?;
+                value["run"] = json!(session.output);
+                value["instance"] = json!(self.id);
+                Ok(value)
             }
             "ble" => {
                 ensure!(

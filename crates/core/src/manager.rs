@@ -31,6 +31,7 @@ pub struct Manager {
     executable: PathBuf,
     owned: BTreeMap<String, Child>,
     runs: BTreeMap<String, Value>,
+    classic_peers: std::collections::BTreeMap<String, (Value, Value)>,
     ble_peers: BTreeMap<String, (Value, Value)>,
     selected: Option<String>,
     available_qemu_sha256: Option<String>,
@@ -43,6 +44,7 @@ impl Manager {
             executable: executable.to_owned(),
             owned: BTreeMap::new(),
             runs: BTreeMap::new(),
+            classic_peers: Default::default(),
             ble_peers: BTreeMap::new(),
             selected: None,
             observed: std::sync::Mutex::new(Observations::default()),
@@ -127,6 +129,7 @@ impl Manager {
         self.owned.clear();
         self.runs.clear();
         self.ble_peers.clear();
+        self.classic_peers.clear();
     }
     pub fn stop_owned(&mut self) {
         for (id, (run, peer)) in std::mem::take(&mut self.ble_peers) {
@@ -140,6 +143,20 @@ impl Manager {
                         "run": run,
                         "peer": peer
                     })
+                );
+            }
+        }
+        for (id, (run, peer)) in std::mem::take(&mut self.classic_peers) {
+            if let Ok(item) = self.catalog.device(&id)
+                && let Ok(client) = Client::connect(Path::new(item["path"].as_str().unwrap()))
+            {
+                let _ = client.call(
+                    "classic",
+                    json!({
+                        "action": "close",
+                        "run": run,
+                        "peer": peer
+                    }),
                 );
             }
         }
@@ -384,6 +401,7 @@ impl Manager {
             | "signals"
             | "signal_trace"
             | "sd_card"
+            | "classic"
             | "ble"
             | "usb_adb"
             | "usb_cdc"
@@ -409,6 +427,19 @@ impl Manager {
                             .is_some_and(|(_, peer)| *peer == params["peer"])
                     {
                         self.ble_peers.remove(&id);
+                    }
+                }
+                if method == "classic" {
+                    if params["action"] == "open" {
+                        self.classic_peers
+                            .insert(id.clone(), (params["run"].clone(), value["peer"].clone()));
+                    } else if params["action"] == "close"
+                        && self
+                            .classic_peers
+                            .get(&id)
+                            .is_some_and(|(_, peer)| *peer == params["peer"])
+                    {
+                        self.classic_peers.remove(&id);
                     }
                 }
                 if ["reset", "reset_download"].contains(&method) {

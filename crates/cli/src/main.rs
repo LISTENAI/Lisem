@@ -146,6 +146,15 @@ enum Action {
         #[arg(long)]
         request: String,
     },
+    /// Operate a virtual classic Bluetooth audio peer using a run-bound JSON request.
+    Classic {
+        id: String,
+        #[arg(long)]
+        run: String,
+        /// Classic Bluetooth request JSON: action, peer, connection and operation fields.
+        #[arg(long)]
+        request: String,
+    },
     /// Inspect or enable a loopback TCP bridge to the firmware USB ADB interface.
     UsbAdb {
         id: String,
@@ -554,6 +563,13 @@ fn run() -> Result<i32> {
             params["id"] = json!(id);
             params["run"] = json!(run);
             manager.call("ble", params)?
+        }
+        Action::Classic { id, run, request } => {
+            let mut params: serde_json::Value = serde_json::from_str(&request)?;
+            anyhow::ensure!(params.is_object(), "Classic Bluetooth request must be a JSON object");
+            params["id"] = json!(id);
+            params["run"] = json!(run);
+            manager.call("classic", params)?
         }
         Action::UsbAdb { id, enable, disable, run } => {
             let mut params = json!({"id":id,"run":run});

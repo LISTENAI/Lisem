@@ -19,6 +19,7 @@ from ._bundle import source_info
 from ._rpc import Management, Worker
 from ._wait import ObservationDeadline
 from .peripherals import Wifi, Inputs, SD, Camera, USBADB, USBCDC
+from .classic import ClassicBluetooth
 from .ble import BLE
 from .errors import (LisemError, CleanupError, CompatibilityError, DeliveryUnknown, HistoryLost,
                      OperationTimeout, Rejected, RunEnded, StaleRun, preserve_exception)
@@ -476,6 +477,7 @@ class Run(AbstractContextManager):
         self.usb_adb = USBADB(instance, self)
         self.usb_cdc = USBCDC(instance, self)
         self.ble = BLE(self)
+        self.classic = ClassicBluetooth(self)
         self._last_evidence = None
 
     def __enter__(self):

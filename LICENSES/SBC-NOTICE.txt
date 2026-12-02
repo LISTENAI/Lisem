@@ -1,0 +1,17 @@
+SBC 2.1 — Bluetooth low-complexity subband codec library
+https://www.kernel.org/pub/linux/bluetooth/sbc-2.1.tar.xz
+SHA-256: 426633cabd7c798236443516dfa8335b47e004b0ef37ff107e0c7ead3299fcc2
+
+The QEMU executable statically links the SBC library under LGPL-2.1-or-later.
+The AArch32 NEON selection guard is restricted to AArch32 hosts; AArch64
+uses the upstream portable implementation. Codec arithmetic is unchanged.
+The Meson build adapter and pinned source archive are described by QEMU's subprojects/sbc.wrap and
+subprojects/packagefiles/lisem-sbc. Rebuilding QEMU with a modified library
+is supported through that same source build entry point.
+
+Copyright (C) 2004-2010 Marcel Holtmann
+Copyright (C) 2004-2005 Henryk Ploetz
+Copyright (C) 2005-2008 Brad Midgley
+Copyright (C) 2008-2010 Nokia Corporation
+Copyright (C) 2012-2014 Intel Corporation
+See SBC-LGPL-2.1.txt and the source files for the license and full notices.

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""DM clock/target control only; activity commands must fail without packets."""
+"""DM clock, target controls, BR/EDR idle page scanning and unsupported modes."""
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import time
-from qemu_test import Machine, ROOT
+from qemu_test import Machine, ROOT, write_bytes, read_bytes
 
 OUTPUT = ROOT / 'artifacts/qemu' / ('bluetooth-tests-' + time.strftime('%Y%m%d-%H%M%S'))
 DM, BLE = 0x4a000000, 0x4a000800
@@ -103,7 +104,7 @@ def functional(hart):
 
 def rejection():
     sequences = [
-        ['writel 0x4a0004a4 0x4000'], ['writel 0x4a000400 0x100'], ['readb 0x4a000100'], ['readl 0x4a000001'], ['readl 0x4a000200'],
+        ['writel 0x4a0004a4 0x4000'], ['writel 0x4a000400 0x400000'], ['readb 0x4a000100'], ['readl 0x4a000001'], ['readl 0x4a000200'],
         ['writel 0x4a000000 1'], ['writel 0x4a00002c 1'], ['writel 0x4a000030 1'],
         ['writel 0x4a000100 0x10000000'], ['writel 0x4a0000e8 0x10000000'],
         ['writel 0x4a0000ec 625'], ['writel 0x4a000800 0x04000000'],
@@ -121,6 +122,70 @@ def rejection():
         finally:
             m.close()
     print('Bluetooth activity/crypto/clock updates/deep sleep, ranges and widths rejected: PASS')
+
+
+def classic_page_scan():
+    em, cs, classic = 0x200c0000, 0x200c2904, DM + 0x400
+    for hart in (0, 1):
+        m = Machine(OUTPUT / ('classic%d' % hart), hart=hart, budget_ns=10**9)
+        try:
+            def prepare(bandwidth=0x2bf2, window=0x8012, mode=5):
+                m.qmp_command('system_reset')
+                write_bytes(m, em, struct.pack('<8H', 0x4001, 0, 0, 604,
+                                               (cs-em)//4, bandwidth, 0x1400, 0x0b00))
+                state = bytearray(96)
+                struct.pack_into('<H', state, 0, 0x8640 | mode)
+                struct.pack_into('<H', state, 0x18, window)
+                write_bytes(m, cs, state)
+                m.write(classic, 0x100)
+                m.write(DM+0x18, 0x8000)
+                m.write(DM+0x110, 0x80000000)
+
+            for bandwidth, window, duration in ((0x2bf2, 0x8012, 11250000),
+                                                (0x8002, 0x8012, 625000),
+                                                (0x2bf2, 0x8001, 625000)):
+                prepare(bandwidth, window)
+                assert m.command('readw %d' % em) == 0x4009
+                step(m, 9999)
+                assert m.command('readw %d' % em) == 0x4009 and not irq(m)
+                step(m, 1)
+                assert m.command('readw %d' % em) == 0x4011
+                before = read_bytes(m, cs, 96)
+                step(m, duration-1)
+                assert m.command('readw %d' % em) == 0x4011 and not irq(m)
+                step(m, 1)
+                assert m.command('readw %d' % em) == 0x4019 and irq(m)
+                assert read_bytes(m, cs, 96) == before[:94] + b'\x04\x00'
+                assert m.read(DM+0x24) == 2  # END only, no fabricated RX/TX.
+                m.write(DM+0x18, 0)
+                assert not irq(m) and m.read(DM+0x1c) == 0x8000
+                m.write(DM+0x20, 0x8000)
+                assert m.read(DM+0x24) == 0
+            for active in (False, True):
+                prepare()
+                if active: step(m, 10000)
+                m.write(DM, 0xd0000000)
+                step(m, 20000000)
+                assert not irq(m) and m.read(DM+0x24) == 0
+                assert sample(m)[0] * 625 + 624 - sample(m)[1] == 40000
+            prepare()
+            step(m, 10000)
+            m.write(classic, 0x800100)
+            assert m.read(classic) == 0x100 and m.read(DM+0x24) == 2
+            assert m.command('readw %d' % (cs+0x5e)) == 0
+            m.write(DM+0x20, 0x8000)
+            step(m, 20000000)
+            assert m.read(DM+0x24) == 0 and not irq(m)
+            # The supported paging/connected formats have dedicated packet
+            # tests. An unknown CS format must still be rejected.
+            prepare(mode=31)
+            try: step(m, 10000)
+            except EOFError: pass
+            else: raise AssertionError('Unknown BR/EDR CS format accepted')
+            assert m.process.wait(timeout=5) == 1
+        finally:
+            m.close()
+    print('BR/EDR idle page scan: exact deadlines, empty RX, END, masks, reset and abort: PASS')
 
 
 def cpu_probe():
@@ -149,5 +214,6 @@ def cpu_probe():
 if __name__ == '__main__':
     functional(0)
     functional(1)
+    classic_page_scan()
     rejection()
     cpu_probe()
