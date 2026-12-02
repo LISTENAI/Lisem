@@ -172,6 +172,18 @@ def sdk_contract(python, target, source):
             shutil.copyfile(path, destination / (('launcher-' if path.parent.name == 'launcher' else '') + path.name))
 
 
+def macos_signing_status(system, env=None):
+    if system != 'darwin':
+        return None
+    source = os.environ if env is None else env
+    if source.get('LISEM_MACOS_NOTARIZE') == '1':
+        return 'notarized'
+    identity = source.get('LISEM_MACOS_SIGN_IDENTITY', '').strip()
+    if identity and identity != '-':
+        return 'developer-id'
+    return 'ad-hoc'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', required=True)
@@ -209,6 +221,8 @@ def main():
     run('desktop-lifecycle', [python, 'tests/run_desktop_lifecycle.py'])
     run('mcp-smoke', [python, 'tests/run_mcp.py'])
     bundle = ROOT / 'artifacts/desktop' / ('Lisem.app' if system == 'darwin' else 'Lisem')
+    if system == 'darwin' and os.environ.get('LISEM_MACOS_NOTARIZE') == '1':
+        run('notarize', [python, 'tools/package_macos.py', '--notarize', str(bundle)], timeout=2100)
     output = ROOT / 'artifacts/packages'
     output.mkdir(parents=True, exist_ok=True)
     archive = output / ('Lisem-' + args.target + ('.zip' if system == 'windows' else '.tar.gz'))
@@ -223,10 +237,14 @@ def main():
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     (output / (archive.name + '.sha256')).write_text(digest + '  ' + archive.name + '\n')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    (output / 'build.json').write_text(json.dumps({
+    metadata = {
         'commit': commit, 'target': args.target, 'archive': archive.name, 'sha256': digest,
         'scope': 'Native package, relocated CLI, ROM UART and MCP; release requires the complete workflow to succeed',
-    }, indent=2) + '\n')
+    }
+    signing = macos_signing_status(system)
+    if signing is not None:
+        metadata['signing'] = signing
+    (output / 'build.json').write_text(json.dumps(metadata, indent=2) + '\n')
     print(archive, flush=True)
 
 
