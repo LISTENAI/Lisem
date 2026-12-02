@@ -45,14 +45,20 @@ fn checkout_manifest_covers_submodule_revision_worktree_and_external_assets() {
     let assets = Assets::new(root).unwrap();
     fs::write(assets.qemu(), "binary").unwrap();
     fs::write(root.join("tools/build_qemu.py"), "build").unwrap();
+    fs::write(root.join("tools/native_build.py"), "native build").unwrap();
     fs::write(root.join("assets/rom.bin"), "rom").unwrap();
     let stamp = root.join(".tools/qemu-build/arcs-build.json");
     let manifest = json!({"binary_sha256":storage::sha256(&assets.qemu()).unwrap(),
         "qemu_revision":git(&source, &["rev-parse","HEAD"]),
         "qemu_worktree_sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "inputs_sha256":{"tools/build_qemu.py":storage::sha256(&root.join("tools/build_qemu.py")).unwrap(),
+        "tools/native_build.py":storage::sha256(&root.join("tools/native_build.py")).unwrap(),
         "assets/rom.bin":storage::sha256(&root.join("assets/rom.bin")).unwrap()}});
     storage::write_json(&stamp, &manifest).unwrap();
+    assets.verify_qemu().unwrap();
+    fs::write(root.join("tools/native_build.py"), "different flags").unwrap();
+    assert!(assets.verify_qemu().is_err());
+    fs::write(root.join("tools/native_build.py"), "native build").unwrap();
     assets.verify_qemu().unwrap();
     fs::create_dir_all(source.join("build")).unwrap();
     fs::write(source.join("build/generated"), "ignored build output").unwrap();

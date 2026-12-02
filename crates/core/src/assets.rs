@@ -119,6 +119,7 @@ impl Assets {
         }
         walk(&self.root, &self.root.join("assets"), &mut paths)?;
         paths.insert("tools/build_qemu.py".into());
+        paths.insert("tools/native_build.py".into());
         let source = self.root.join("qemu").canonicalize()?;
         let prefix = String::from_utf8(source_git(&source, &["rev-parse", "--show-prefix"])?)?;
         ensure!(
