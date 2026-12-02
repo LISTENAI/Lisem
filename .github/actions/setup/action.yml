@@ -105,7 +105,7 @@ runs:
       env:
         PACKAGES: >-
           git patch tar diffutils
-          ${{ inputs.phase != 'tests' && format('{0}-ccache {0}-clang {0}-glib2 {0}-pixman {0}-libjpeg-turbo {0}-portaudio {0}-python {0}-meson {0}-ninja {0}-pkgconf', inputs.prefix) || '' }}
+          ${{ inputs.phase != 'tests' && format('{0}-ccache {0}-clang {0}-lld {0}-glib2 {0}-pixman {0}-libjpeg-turbo {0}-portaudio {0}-python {0}-meson {0}-ninja {0}-pkgconf', inputs.prefix) || '' }}
       run: |
         read -r -a packages <<< "$PACKAGES"
         for attempt in 1 2; do

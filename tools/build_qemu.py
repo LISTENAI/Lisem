@@ -186,7 +186,8 @@ def main():
                      else [str(SOURCE / 'configure')]) + ['--python=' + sys.executable,
                      '-Dc_args=' + repr(shlex.split(cflags)),
                      '--target-list=riscv32-softmmu', '--disable-docs',
-                     '--extra-ldflags=-Wl,-headerpad_max_install_names' if sys.platform == 'darwin' else '--extra-ldflags=',
+                     '--extra-ldflags=' + ('-Wl,-headerpad_max_install_names' if sys.platform == 'darwin'
+                                          else '-fuse-ld=lld' if os.name == 'nt' else ''),
                      '--disable-werror', '--disable-gtk', '--disable-sdl',
                      '--disable-cocoa', '--disable-vnc', '--disable-slirp',
                      '--disable-capstone', '--disable-plugins', '--disable-tools',
