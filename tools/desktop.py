@@ -48,6 +48,7 @@ def rust_environment(target):
         msvc = Path(toolchain) / 'bin' / ('Host' + host) / arch
         env['PATH'] = str(msvc) + os.pathsep + env['PATH']
         env.pop('CC', None)
+        env.pop('CXX', None)
     prefixes = [(Path.home(), '/build'), (ROOT, '/build/lisem')]
     for name in ('CARGO_HOME', 'RUSTUP_HOME'):
         if env.get(name):

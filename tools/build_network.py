@@ -82,7 +82,7 @@ def build():
     suffix = 'dylib' if sys.platform == 'darwin' else 'so'
     target = out / ('arcs_slirp.dll' if os.name == 'nt' else 'libarcs_slirp.' + suffix)
     flags = patched_slirp()
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c11', '-Wall', '-Wextra', '-Werror',
                     '-O2', '-fPIC', *path_flags(ROOT), '-dynamiclib' if sys.platform == 'darwin' else '-shared',
                     str(ROOT / 'native/network/slirp_bridge.c'),
                     *(['-mmacosx-version-min=15.0', '-Wl,-headerpad_max_install_names',

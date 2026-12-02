@@ -148,6 +148,9 @@ runs:
           }
         }
         if ($env:MSYS2_LOCATION) {
+          # Keep Clang C/C++ selection independent of Windows hardlink names.
+          "CC=clang --driver-mode=gcc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CXX=clang++ --driver-mode=g++" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           if (!(Test-Path "$env:MSYS2_LOCATION\usr\bin\bash.exe")) { throw 'MSYS2 toolchain is missing' }
           "MSYSTEM=$env:MSYSTEM" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "$env:MSYS2_LOCATION\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8

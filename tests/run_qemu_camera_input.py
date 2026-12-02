@@ -3,6 +3,7 @@
 import ctypes
 import json
 import os
+import shlex
 import subprocess
 import time
 import uuid
@@ -16,7 +17,7 @@ def main():
     output.mkdir(parents=True)
     extension = '.dll' if os.name == 'nt' else '.so'
     library = output / ('camera-source' + extension)
-    subprocess.run([os.environ.get('CC', 'cc'), '-shared', '-fPIC', '-I' + str(ROOT / 'qemu/include'),
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-shared', '-fPIC', '-I' + str(ROOT / 'qemu/include'),
                     str(ROOT / 'tests/fixtures/camera_input_source.c'), '-o', str(library)],
                    check=True, timeout=60)
     producer = ctypes.CDLL(str(library))

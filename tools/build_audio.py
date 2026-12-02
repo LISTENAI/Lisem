@@ -39,7 +39,7 @@ def build():
     if sys.platform != 'darwin':
         flags = shlex.split(subprocess.check_output(
             ['pkg-config', '--cflags', '--libs', 'portaudio-2.0' if os.name == 'nt' else 'libpulse'], text=True))
-        subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Wextra', '-Werror',
+        subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-O2', '-Wall', '-Wextra', '-Werror',
             *path_flags(ROOT),
             '-I' + str(ROOT / 'qemu/include'), str(SOURCE), str(INPUTS[-1]), '-o', str(BINARY),
             *flags, '-lm', *(['-municode'] if os.name == 'nt' else [])], check=True, timeout=60)
@@ -50,7 +50,7 @@ def build():
         'CFBundleName': 'Lisem Audio', 'CFBundleExecutable': 'lisa-audio',
         'CFBundleVersion': '1', 'NSMicrophoneUsageDescription': '将麦克风声音输入模拟设备。'}))
     temporary = OUT / 'lisa-audio.build'
-    subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Wextra', '-Werror',
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-O2', '-Wall', '-Wextra', '-Werror',
         *path_flags(ROOT), '-mmacosx-version-min=15.0',
         '-fobjc-arc', '-I' + str(ROOT / 'qemu/include'), str(INPUTS[0]),
         '-framework', 'AVFoundation', '-framework', 'AudioToolbox', '-framework', 'Foundation',

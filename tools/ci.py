@@ -114,6 +114,7 @@ def unit_tests(python):
     run('python-tests', [python, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_*.py'])
     env = os.environ.copy()
     env.pop('CC', None)
+    env.pop('CXX', None)
     if os.name == 'nt':
         msvc = Path(os.environ['VCToolsInstallDir']) / 'bin' / ('Host' + env['VSCMD_ARG_HOST_ARCH']) / env['VSCMD_ARG_TGT_ARCH']
         env['PATH'] = str(msvc) + os.pathsep + env['PATH']

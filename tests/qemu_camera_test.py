@@ -1,6 +1,7 @@
 """Full optical scenes over the production shared input, with small QMP controls."""
 import ctypes
 import os
+import shlex
 import subprocess
 import time
 import uuid
@@ -16,7 +17,7 @@ class CameraMachine(Machine):
         try:
             extension = '.dll' if os.name == 'nt' else '.so'
             library = self.directory / ('camera-source' + extension)
-            subprocess.run([os.environ.get('CC', 'cc'), '-shared', '-fPIC',
+            subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-shared', '-fPIC',
                             '-I' + str(ROOT / 'qemu/include'),
                             str(ROOT / 'tests/fixtures/camera_input_source.c'),
                             '-o', str(library)], check=True, timeout=60)
