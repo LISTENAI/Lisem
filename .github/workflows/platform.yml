@@ -20,6 +20,22 @@ on:
       directory:
         type: string
         default: ''
+      macos_signing:
+        type: string
+        default: 'adhoc'
+    secrets:
+      MACOS_CERT_P12_BASE64:
+        required: false
+      MACOS_CERT_PASSWORD:
+        required: false
+      MACOS_SIGN_IDENTITY:
+        required: false
+      APPLE_API_KEY_P8_BASE64:
+        required: false
+      APPLE_API_KEY_ID:
+        required: false
+      APPLE_API_ISSUER_ID:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -140,7 +156,7 @@ jobs:
     name: Package and integration tests
     needs: [build]
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 35
+    timeout-minutes: 50
     env:
       CC: clang
     steps:
@@ -196,6 +212,17 @@ jobs:
         with:
           name: lisem-sdk
           path: artifacts/sdk
+      - name: Configure macOS signing
+        if: runner.os == 'macOS' && inputs.macos_signing != 'adhoc'
+        env:
+          MACOS_SIGNING_MODE: ${{ inputs.macos_signing }}
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: python3 tools/package_macos.py --prepare-ci-signing "$MACOS_SIGNING_MODE"
       - name: Package and verify
         if: runner.os != 'Windows'
         env:
@@ -239,3 +266,16 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+      - name: Upload macOS signing diagnostics
+        if: failure() && runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-signing-diagnostics-${{ inputs.target }}
+          path: |
+            artifacts/ci/package.log
+            artifacts/ci/notarize.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Clean up macOS signing credentials
+        if: always() && runner.os == 'macOS' && inputs.macos_signing != 'adhoc'
+        run: python3 tools/package_macos.py --cleanup-ci-signing

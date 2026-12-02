@@ -118,5 +118,19 @@ class Components(unittest.TestCase):
                 self.assertFalse((self.root / names[0]).exists())
 
 
+class MacosSigningStatus(unittest.TestCase):
+    def test_status_reflects_platform_and_environment(self):
+        self.assertIsNone(ci.macos_signing_status('linux', {'LISEM_MACOS_NOTARIZE': '1'}))
+        self.assertIsNone(ci.macos_signing_status('windows', {'LISEM_MACOS_SIGN_IDENTITY': 'A' * 40}))
+        self.assertEqual(ci.macos_signing_status('darwin', {}), 'ad-hoc')
+        self.assertEqual(ci.macos_signing_status('darwin', {'LISEM_MACOS_SIGN_IDENTITY': '-'}), 'ad-hoc')
+        self.assertEqual(ci.macos_signing_status('darwin', {'LISEM_MACOS_SIGN_IDENTITY': 'A' * 40}),
+                         'developer-id')
+        self.assertEqual(ci.macos_signing_status('darwin', {
+            'LISEM_MACOS_SIGN_IDENTITY': 'A' * 40,
+            'LISEM_MACOS_NOTARIZE': '1',
+        }), 'notarized')
+
+
 if __name__ == '__main__':
     unittest.main()
