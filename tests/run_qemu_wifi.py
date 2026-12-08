@@ -241,6 +241,43 @@ def entropy():
         m.close()
 
 
+def coex_status(hart):
+    m = Machine(OUTPUT / ('coex-status-hart%d' % hart), hart=hart)
+    try:
+        assert m.read(CORE + 0x408) == m.read(CORE + 0x504) == 0
+        # Forced coexistence output pins, independently selected. Neither
+        # a PHY state nor an abort input is writable through these outputs.
+        fields = ((1 << 24, 4), (1 << 25, 8), (1 << 26, 16),
+                  (1 << 27, 32), (1 << 28, 256), (8 << 28, 2048))
+        for control, expected in fields + ((0xff000000, 0xf3c),):
+            m.write(CORE + 0x400, control | 1)
+            assert m.read(CORE + 0x408) == 0
+            m.write(CORE + 0x400, control | 0x11)
+            for _ in range(3):
+                assert m.read(CORE + 0x408) == expected
+                assert m.read(CORE + 0x504) == 0
+            m.write(CORE + 0x408, 0xffffffff)
+            m.write(CORE + 0x504, 0xffffffff)
+            assert m.read(CORE + 0x408) == expected
+            assert m.read(CORE + 0x504) == 0
+        before = m.read(CORE + 0x120)
+        for state in (0x30, 0x20, 0):
+            m.write(CORE + 0x38, state)
+            assert m.read(CORE + 0x504) == 0
+            assert m.read(CORE + 0x408) == 0xf3c
+        assert m.read(CORE + 0x120) == before
+        assert m.read(PL + 0x78) == m.read(PL + 0x188) == 0
+        assert not irq(m)
+        m.write(PL + 0x50, 1)
+        assert m.read(CORE + 0x408) == m.read(CORE + 0x504) == 0
+        m.write(CORE + 0x400, 0xff000011)
+        m.qmp_command('system_reset')
+        assert m.read(CORE + 0x400) == m.read(CORE + 0x408) == m.read(CORE + 0x504) == 0
+        print('Hart %d: coexistence forced outputs, read-only diagnostics and reset: PASS' % hart)
+    finally:
+        m.close()
+
+
 def calibration_bypass(hart):
     m = Machine(OUTPUT / ('calibration-bypass-hart%d' % hart), hart=hart)
     try:
@@ -337,6 +374,8 @@ if __name__ == '__main__':
     functional(1)
     airtime()
     entropy()
+    coex_status(0)
+    coex_status(1)
     calibration_bypass(0)
     calibration_bypass(1)
     rejection()

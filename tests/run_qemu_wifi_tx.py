@@ -84,6 +84,14 @@ def queues(hart, ac):
         for address in (DESC, DESC + 0x100, DESC + 0x200, DESC + 0x300): descriptor(m, address, split=True)
         start(m, ac)
         assert m.read(PL + 0x188) == busy
+        # PHY diagnostics must not consume queued work or fabricate a TX
+        # completion. Atomic packet delivery has no sampled PHY microstate.
+        before = m.read(0x4b700120)
+        for _ in range(3):
+            assert m.read(0x4b700408) == m.read(0x4b700504) == 0
+            assert m.read(PL + 0x188) == busy
+            assert m.read(DESC + 0x3c) == m.read(PL + 0x78) == 0
+        assert m.read(0x4b700120) == before
         step(m, 9999); assert m.read(DESC + 0x3c) == m.read(PL + 0x78) == 0
         m.write(DESC + 4, DESC + 0x100)  # CPU links before the doorbell.
         step(m, 1); assert m.read(DESC + 0x3c) == 0x80000000 and m.read(PL + 0x188) == busy
