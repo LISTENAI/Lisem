@@ -125,10 +125,18 @@ def verify(binary, python, output, prefix=()):
                'existing_sitecustomize_and_empty_pythonpath': True,
                'pytest_entrypoint_fixture': True}
     if os.name == 'posix':
+        previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        try:
+            launch(['-c', 'import signal; assert signal.getsignal(signal.SIGINT) == signal.SIG_IGN'])
+        finally:
+            signal.signal(signal.SIGINT, previous)
         for name, number in [('interrupt', signal.SIGINT), ('terminate', signal.SIGTERM)]:
             ready, finished = output / (name + '.ready'), output / (name + '.finished')
             text = ('import signal,time,sys\nfrom pathlib import Path\n'
                     'def stop(*args): raise SystemExit(42)\n'
+                    # Non-interactive hosts may inherit SIG_IGN. Select the
+                    # handler before readiness so this case tests delivery.
+                    'signal.signal(signal.SIGINT,signal.default_int_handler)\n'
                     'signal.signal(signal.SIGTERM,stop)\n'
                     'try:\n'
                     f'    Path({str(ready)!r}).write_text("ready")\n'
